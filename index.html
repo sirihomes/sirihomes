@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WhatsApp AI Agent – Real Estate</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">🏠</div>
+      <div>
+        <div class="brand-name" id="brandName">Real Estate Agent</div>
+        <div class="brand-sub">WhatsApp AI Control Panel</div>
+      </div>
+    </div>
+    <nav id="nav">
+      <a data-view="dashboard" class="active">📊 Dashboard</a>
+      <a data-view="connect">📱 Connect WhatsApp</a>
+      <a data-view="chats">💬 Conversations <span class="pill" id="unreadPill" hidden>0</span></a>
+      <a data-view="leads">🎯 Leads</a>
+      <a data-view="properties">🏢 Properties</a>
+      <a data-view="visits">📅 Site Visits</a>
+      <a data-view="settings">🤖 AI Agent Settings</a>
+      <a data-view="test">🧪 Test Agent</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="wa-status" id="waStatusMini"><span class="dot"></span><span>Starting…</span></div>
+      <label class="switch-row">
+        <span>AI Agent</span>
+        <span class="switch"><input type="checkbox" id="aiToggle" /><span class="slider"></span></span>
+      </label>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- DASHBOARD -->
+    <section class="view active" id="view-dashboard">
+      <header class="view-head"><h1>Dashboard</h1><p>Your WhatsApp agent at a glance</p></header>
+      <div class="banner warn" id="bannerKey" hidden>⚠️ AI API key is not set. <a data-goto="settings">Open AI Agent Settings</a> to add it — until then the agent can't reply.</div>
+      <div class="banner warn" id="bannerWa" hidden>📱 WhatsApp is not connected. <a data-goto="connect">Scan the QR code</a> to connect your number.</div>
+      <div class="stats" id="stats"></div>
+      <div class="card">
+        <h2>Agent workflow</h2>
+        <p class="muted">Every customer moves through these stages. Numbers show how many conversations are in each stage right now.</p>
+        <div class="pipeline" id="pipeline"></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head"><h2>Live activity</h2><span class="muted small">What the agent is doing</span></div>
+          <ul class="activity" id="activityList"></ul>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Recent conversations</h2><a class="link" data-goto="chats">View all →</a></div>
+          <ul class="mini-chats" id="recentChats"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONNECT -->
+    <section class="view" id="view-connect">
+      <header class="view-head"><h1>Connect WhatsApp</h1><p>Link your WhatsApp / WhatsApp Business number</p></header>
+      <div class="grid2">
+        <div class="card center">
+          <div id="qrBox" class="qr-box"><div class="spinner"></div><p>Starting WhatsApp…</p></div>
+          <div class="pair" id="pairBox" hidden>
+            <p class="small"><b>Dashboard isi phone par khula hai?</b> QR scan nahi ho payega — phone number se link karein:</p>
+            <div class="pair-row"><input id="pairPhone" placeholder="918708850295 (country code ke saath)" inputmode="numeric" /><button class="btn primary" id="btnPair">Get code</button></div>
+            <div id="pairCode" class="pair-code" hidden></div>
+            <p class="muted small" id="pairHelp" hidden>WhatsApp → Linked devices → Link a device → <b>Link with phone number instead</b> → yeh code daalein.</p>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="btnRestart">🔄 Restart connection</button>
+            <button class="btn danger" id="btnLogout">⏏ Logout / connect another number</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>How to connect</h2>
+          <ol class="steps">
+            <li>Open <b>WhatsApp</b> (or WhatsApp Business) on your phone.</li>
+            <li>Tap <b>⋮ / Settings → Linked devices → Link a device</b>.</li>
+            <li>Scan the QR code shown here.</li>
+            <li>Wait till status shows <b>Connected</b>. Done — the agent starts replying to new messages.</li>
+          </ol>
+          <p class="muted small">Yeh agent cloud server par 24×7 chalta hai — laptop aur phone band rahein to bhi. Login save rehta hai, isliye sirf ek baar link karna hai.</p>
+          <div class="banner warn small">📱 WhatsApp ka rule: <b>har 14 din mein ek baar</b> phone par WhatsApp kholna zaroori hai, warna linked device (yeh agent) logout ho jata hai.</div>
+          <div class="banner info small">💡 Tip: use a separate business number. This app uses WhatsApp Web, which is not an official WhatsApp API — avoid sending bulk/spam messages so your number stays safe.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHATS -->
+    <section class="view" id="view-chats">
+      <div class="chats-layout">
+        <div class="chat-list-col">
+          <div class="chat-list-head">
+            <h2>Conversations</h2>
+            <input type="search" id="chatSearch" placeholder="Search name / number" />
+          </div>
+          <ul class="chat-list" id="chatList"></ul>
+        </div>
+        <div class="chat-col" id="chatCol">
+          <div class="empty-state">Select a conversation to see messages and the agent's workflow.</div>
+        </div>
+        <div class="lead-col" id="leadCol" hidden></div>
+      </div>
+    </section>
+
+    <!-- LEADS -->
+    <section class="view" id="view-leads">
+      <header class="view-head row">
+        <div><h1>Leads</h1><p>Automatically captured by the AI from conversations</p></div>
+        <div class="btn-row">
+          <select id="leadFilter">
+            <option value="">All statuses</option>
+            <option>New</option><option>Hot</option><option>Warm</option><option>Cold</option>
+            <option>Visit Booked</option><option>Closed</option><option>Lost</option>
+          </select>
+          <a class="btn" href="/api/leads.csv">⬇ Export CSV</a>
+        </div>
+      </header>
+      <div class="card table-wrap"><table class="table" id="leadsTable"></table></div>
+    </section>
+
+    <!-- PROPERTIES -->
+    <section class="view" id="view-properties">
+      <header class="view-head row">
+        <div><h1>Properties</h1><p>The agent recommends ONLY these properties to customers</p></div>
+        <button class="btn primary" id="btnAddProp">＋ Add property</button>
+      </header>
+      <div class="prop-grid" id="propGrid"></div>
+    </section>
+
+    <!-- VISITS -->
+    <section class="view" id="view-visits">
+      <header class="view-head row">
+        <div><h1>Site Visits</h1><p>Booked by the agent or added by you</p></div>
+        <button class="btn primary" id="btnAddVisit">＋ Add visit</button>
+      </header>
+      <div class="card table-wrap"><table class="table" id="visitsTable"></table></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings">
+      <header class="view-head row">
+        <div><h1>AI Agent Settings</h1><p>Change how your agent talks and works — saved instantly for all new replies</p></div>
+        <button class="btn primary" id="btnSaveSettings">💾 Save settings</button>
+      </header>
+      <form id="settingsForm" class="settings">
+        <div class="card">
+          <h2>Business</h2>
+          <div class="form-grid">
+            <label>Business name<input name="businessName" /></label>
+            <label>Agent name (what the bot calls itself)<input name="agentName" /></label>
+            <label>Owner / your name<input name="ownerName" /></label>
+            <label>Your WhatsApp number for alerts<input name="ownerPhone" placeholder="918708850295 (with country code, no +)" /></label>
+            <label>City / country<input name="city" /></label>
+            <label>Currency<input name="currency" placeholder="AED" /></label>
+            <label>Office hours<input name="officeHours" /></label>
+            <label>Email<input name="email" /></label>
+            <label>Website<input name="website" /></label>
+            <label class="span2">Office address<input name="officeAddress" /></label>
+            <label class="span2">Tagline<input name="tagline" /></label>
+            <label class="span2">About the business<textarea name="aboutBusiness" rows="2"></textarea></label>
+            <label>Services (one per line)<textarea name="services" rows="7"></textarea></label>
+            <label>Why choose us (one per line)<textarea name="whyUs" rows="7"></textarea></label>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Behaviour</h2>
+          <div class="form-grid">
+            <label>Language
+              <select name="language">
+                <option value="auto">Auto – same language as the customer</option>
+                <option value="english">English</option>
+                <option value="arabic">Arabic</option>
+                <option value="hinglish">Hinglish (Roman Hindi + English)</option>
+                <option value="hindi">Hindi (Devanagari)</option>
+              </select>
+            </label>
+            <label>Tone
+              <select name="tone">
+                <option value="friendly">Friendly</option>
+                <option value="professional">Professional</option>
+                <option value="luxury">Luxury / premium</option>
+              </select>
+            </label>
+            <label>Wait before replying (seconds)<input type="number" min="0" max="60" name="replyDelaySec" /></label>
+            <label>Max properties per reply<input type="number" min="1" max="10" name="maxPropertiesPerReply" /></label>
+            <label class="span2">Welcome message idea (optional)<input name="welcomeMessage" placeholder="e.g. Greetings from Siri Homes! How can we help you today?" /></label>
+            <label class="span2">Extra instructions for the agent<textarea name="extraInstructions" rows="4" placeholder="e.g. Always ask if the customer needs a mortgage. Mention our Golden Visa assistance to investors above AED 2M."></textarea></label>
+          </div>
+          <div class="checks">
+            <label><input type="checkbox" name="pauseOnOwnerReply" /> Pause AI in a chat when I reply myself</label>
+            <label><input type="checkbox" name="notifyOwner" /> Send me WhatsApp alerts (hot lead, site visit, handover)</label>
+            <label><input type="checkbox" name="sendPropertyImages" /> Send property photos (when image URL is added)</label>
+          </div>
+        </div>
+        <div class="card">
+          <h2>AI model</h2>
+          <div class="form-grid">
+            <label>Provider
+              <select name="provider" id="providerSelect">
+                <option value="gemini">Google Gemini (free tier available)</option>
+                <option value="openai">OpenAI</option>
+                <option value="groq">Groq</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="custom">Custom (OpenAI-compatible)</option>
+              </select>
+            </label>
+            <label>Model<input name="model" /></label>
+            <label class="span2">API base URL<input name="baseUrl" /></label>
+            <label>API key<input name="apiKey" type="password" autocomplete="off" placeholder="Paste your API key" /></label>
+            <label>Creativity (0 – 1)<input type="number" step="0.1" min="0" max="1" name="temperature" /></label>
+          </div>
+          <p class="muted small">Get a Gemini key at aistudio.google.com → "Get API key". The key stays only on this computer (data/db.json).</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>FAQs (agent uses these answers)</h2><button type="button" class="btn" id="btnAddFaq">＋ Add FAQ</button></div>
+          <div id="faqList"></div>
+        </div>
+      </form>
+    </section>
+
+    <!-- TEST -->
+    <section class="view" id="view-test">
+      <header class="view-head row">
+        <div><h1>Test Agent</h1><p>Chat as a customer to test your settings — nothing is sent on WhatsApp</p></div>
+        <button class="btn" id="btnResetTest">↺ Reset test chat</button>
+      </header>
+      <div class="grid-test">
+        <div class="card phone">
+          <div class="phone-head">🧪 Test customer</div>
+          <div class="thread" id="testThread"></div>
+          <form class="composer" id="testForm"><input id="testInput" placeholder="e.g. Hi, I want a 2 bedroom apartment in Dubai Marina, budget 2 million" autocomplete="off" /><button class="btn primary">Send</button></form>
+        </div>
+        <div class="card">
+          <h2>What the agent understood</h2>
+          <div id="testInsight" class="muted">Send a message to see the stage, captured lead details and actions.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Modal -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2 id="modalTitle"></h2><button class="icon-btn" id="modalClose">✕</button></div>
+    <form id="modalForm"></form>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>

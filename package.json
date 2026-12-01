@@ -1,0 +1,20 @@
+{
+  "name": "siri-homes-whatsapp-agent-cloud",
+  "version": "2.0.0",
+  "description": "Siri Homes WhatsApp AI agent for real estate - cloud version (Render + MongoDB Atlas), runs 24x7 without a laptop.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "baileys": "latest",
+    "express": "^4.21.2",
+    "mongodb": "^6.12.0",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
+  }
+}
