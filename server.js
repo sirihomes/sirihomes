@@ -895,6 +895,14 @@ if (DASHBOARD_PASSWORD) {
 }
 
 app.use(express.static(path.join(__dirname, 'public')));
+// If the dashboard files were uploaded to the repo root (without the public/ folder), serve them from there
+for (const [route, file] of [['/', 'index.html'], ['/index.html', 'index.html'], ['/app.js', 'app.js'], ['/style.css', 'style.css']]) {
+  app.get(route, (req, res, next) => {
+    const f = path.join(__dirname, file);
+    if (fs.existsSync(f)) return res.sendFile(f);
+    next();
+  });
+}
 
 const wrap = fn => (req, res) => Promise.resolve(fn(req, res)).catch(e => res.status(400).json({ error: e.message }));
 const maskKey = k => (k ? k.slice(0, 4) + '••••••••' + k.slice(-4) : '');
