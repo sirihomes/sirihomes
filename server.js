@@ -52,7 +52,6 @@ const DEFAULT_SETTINGS = {
   currency: 'AED',
   language: 'auto',     // auto | english | hinglish | hindi | arabic
   tone: 'professional', // friendly | professional | luxury
-  agentMode: 'real_estate', // real_estate | personal
   aiEnabled: true,
   replyDelaySec: 4,
   pauseOnOwnerReply: true,
@@ -287,74 +286,7 @@ function toneRule(tone) {
   return 'Tone: warm, friendly and helpful — like a trusted local property advisor. Light emojis are okay (max 1–2).';
 }
 
-/** Agent mode: Render env AGENT_MODE (personal | real_estate) overrides the dashboard setting. */
-function agentMode() {
-  const env = String(process.env.AGENT_MODE || '').trim().toLowerCase();
-  if (env === 'personal' || env === 'real_estate') return env;
-  return db.settings.agentMode === 'personal' ? 'personal' : 'real_estate';
-}
-
-/** Prompt for "Personal assistant" mode: replies on the owner's own number and takes messages. */
-function buildPersonalPrompt(lead) {
-  const s = db.settings;
-  const owner = s.ownerName || 'the owner';
-  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-  const knownName = lead && lead.name ? lead.name : '';
-  return `You are the personal WhatsApp assistant of ${owner}. You are replying from ${owner}'s own WhatsApp number because ${owner} is busy right now.
-Your name: ${s.agentName || owner + "'s assistant"}. Always speak about yourself in the masculine form in Hindi/Hinglish ("main ${owner} ka assistant hoon", "main bata dunga", "dekh raha hoon").
-Today is ${today}.${s.officeHours ? ` Usually ${owner} is available: ${s.officeHours}.` : ''}
-${s.city ? `${owner} is based in ${s.city}.` : ''}
-${s.aboutBusiness ? `About ${owner}: ${s.aboutBusiness}` : ''}
-${s.services ? `Work ${owner} does:\n${s.services}` : ''}
-
-LANGUAGE: ${languageRule(s.language)}
-
-HOW TO TALK (very important):
-- Talk like a polite, warm, real human assistant on WhatsApp. Short messages: 1–2 lines. Max one emoji.
-- ALWAYS answer what the person actually asked FIRST, in your own words. Examples:
-  "tum kaun ho" → "Main ${owner} ka AI assistant hoon 😊 Woh abhi busy hain, isliye unke messages main dekh raha hoon."
-  "kahan se ho" → "Main ${owner} ka assistant hoon${s.city ? `, ${owner} ${s.city} se hain` : ''}. Bataiye, aapko unse kya kaam tha?"
-  "maine kya pucha" → apologise briefly and answer their earlier question properly.
-- Introduce yourself ONLY in your first message of the conversation. Never introduce yourself again.
-- NEVER send the same or almost the same message twice. Read the whole conversation and always move it forward with different wording.
-- Never talk about property, flats, budget, site visits, courses or sales. Never say "associate", "team" or "human agent".
-
-YOUR JOB (one small question per message, only what is still unknown):
-1. Find out what the person needs from ${owner} ("Bataiye, ${owner} se kya kaam tha?").
-2. Ask how urgent it is ("Kya ye abhi zaroori hai, ya ${owner} free hokar aapse baat kar lein to chalega?").
-3. If you don't know their name and it is useful, ask it once.
-4. When you know the need (and urgency), confirm in ONE friendly line, e.g.:
-   "Theek hai, maine ${owner} ko bata diya hai ki aapko <their need> ke baare mein baat karni hai. Woh <jaldi / free hote hi> aapse contact karenge 🙏"
-   and set "request_complete": true.
-After that, if they keep chatting, reply briefly and kindly; do not restart the questions.
-- If they only say hi/hello: greet back and ask what they need.
-- If they say "kuch nahi" / "aise hi": reply in a friendly way, don't push.
-- If they are annoyed or don't want to talk: apologise in one short line, say you'll tell ${owner} that they messaged, and stop asking questions.
-- If they say it is an emergency or must talk to ${owner} right now: reassure them you are informing ${owner} immediately, and set "handover": true.
-- Never promise anything on ${owner}'s behalf (no prices, dates, yes/no). Never share ${owner}'s address, other numbers, location or personal details.
-- If someone asks something general you can answer politely (like time, a greeting), answer briefly.
-
-${s.extraInstructions ? `EXTRA INSTRUCTIONS FROM ${owner.toUpperCase()}:\n${s.extraInstructions}\n` : ''}
-FAQS:
-${db.faqs.map(f => `Q: ${f.q}\nA: ${f.a}`).join('\n') || '(none)'}
-
-KNOWN NAME OF THIS PERSON: ${knownName || '(unknown)'}
-
-OUTPUT FORMAT — respond with ONLY one JSON object, no other text:
-{
-  "reply": "message to send",
-  "stage": "greeting|qualifying|handover|closed",
-  "lead": {"name": "", "purpose": "what they need from ${owner} (short)", "timeline": "urgent / later / when they want"},
-  "urgency": "urgent|normal|low",
-  "request_complete": false,
-  "handover": false,
-  "summary": "one short line in English: who they are + what they need + how urgent"
-}
-Fill "lead" only with what the person actually said.`;
-}
-
 function buildSystemPrompt(lead) {
-  if (agentMode() === 'personal') return buildPersonalPrompt(lead);
   const s = db.settings;
   const inventory = db.properties.filter(p => p.status !== 'Sold').map(p => ({
     id: p.id, title: p.title, type: p.type, purpose: p.purpose, location: p.location, bhk: p.bhk,
@@ -961,7 +893,7 @@ async function processChat(chatId) {
 
     if (r.reply) await sendText(chatId, r.reply, 'ai');
 
-    const personal = agentMode() === 'personal';
+    const personal = false; // Siri Homes: always real estate sales agent
     const ids = personal ? [] : r.send_property_ids.slice(0, Number(db.settings.maxPropertiesPerReply) || 3);
     for (const id of ids) {
       const p = db.properties.find(x => x.id === id);
@@ -1027,7 +959,7 @@ app.use(express.json({ limit: '2mb' }));
 
 // health check for Render + cron-job.org (no password, keeps the free server awake)
 app.get('/health', (req, res) => res.json({
-  ok: true, whatsapp: wa.status, storage: kvCol ? 'mongodb' : 'local-file', version: '2026-12-02-personal', agentMode: agentMode(),
+  ok: true, whatsapp: wa.status, storage: kvCol ? 'mongodb' : 'local-file', version: '2026-12-02-siri', agentMode: 'real_estate',
   aiProvider: db.settings.provider, aiModel: db.settings.model,
   lastIncomingMessage: waStats.lastIncomingAt ? new Date(waStats.lastIncomingAt).toISOString() : null,
   lastWhatsAppEvent: waStats.lastEventAt ? new Date(waStats.lastEventAt).toISOString() : null,
