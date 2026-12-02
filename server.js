@@ -328,15 +328,43 @@ hot = clear requirement + budget + wants visit soon; warm = interested but explo
 // "gemini" / "openai" alone is not a model name — use a sensible default instead
 function fixModel(m) {
   const v = String(m || '').trim();
-  const defaults = { '': 'gemini-3.5-flash', gemini: 'gemini-3.5-flash', openai: 'gpt-4o-mini', groq: 'llama-3.3-70b-versatile' };
+  const defaults = { '': 'gemini-3.5-flash', gemini: 'gemini-3.5-flash', openai: 'gpt-4o-mini', groq: 'openai/gpt-oss-120b' };
   return defaults[v.toLowerCase()] || v;
 }
 
 let reasoningUnsupported = false;
 
+const PROVIDERS = {
+  groq: { baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', host: /groq\.com/ },
+  gemini: { baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.5-flash-lite', host: /googleapis\.com/ },
+  openai: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', host: /openai\.com/ },
+  openrouter: { baseUrl: 'https://openrouter.ai/api/v1', model: '', host: /openrouter\.ai/ },
+};
+/** Which company an API key belongs to, from its prefix. */
+function providerFromKey(key) {
+  const k = String(key || '').trim();
+  if (k.startsWith('gsk_')) return 'groq';
+  if (k.startsWith('AIza')) return 'gemini';
+  if (k.startsWith('sk-or-')) return 'openrouter';
+  if (k.startsWith('sk-')) return 'openai';
+  return null;
+}
+/** Make provider / base URL / model match the API key (fixes "changed key but kept Gemini URL"). */
+function alignProviderWithKey(st) {
+  const p = providerFromKey(st.apiKey);
+  if (!p) return false;
+  const info = PROVIDERS[p];
+  if (info.host.test(String(st.baseUrl || ''))) return false;
+  st.provider = p;
+  st.baseUrl = info.baseUrl;
+  if (info.model) st.model = info.model;
+  return true;
+}
+
 async function callAI(messages) {
   const s = db.settings;
   if (!s.apiKey) throw new Error('AI API key is not set. Open Dashboard → AI Agent Settings and add your API key.');
+  if (alignProviderWithKey(s)) save();
   const url = String(s.baseUrl || '').replace(/\/+$/, '') + '/chat/completions';
   const model = fixModel(s.model);
   const isGemini = /googleapis\.com/.test(url);
@@ -344,6 +372,7 @@ async function callAI(messages) {
   const attempt = async (useReasoning) => {
     const body = { model, temperature: Number(s.temperature) || 0.6, messages };
     if (useReasoning) body.reasoning_effort = 'low'; // Gemini "thinking" makes replies slow — keep it low
+    if (/gpt-oss/.test(model)) body.reasoning_effort = 'low'; // Groq gpt-oss: faster replies
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 60000);
     try {
@@ -994,13 +1023,14 @@ app.post('/api/whatsapp/pair', wrap(async (req, res) => {
 }));
 
 // Settings
-app.get('/api/settings', (req, res) => res.json({ ...db.settings, apiKey: maskKey(db.settings.apiKey), hasApiKey: !!db.settings.apiKey }));
+app.get('/api/settings', (req, res) => res.json({ ...db.settings, apiKey: maskKey(db.settings.apiKey), hasApiKey: !!db.settings.apiKey, keyProvider: providerFromKey(db.settings.apiKey) }));
 app.put('/api/settings', wrap(async (req, res) => {
   const body = { ...req.body };
   delete body.hasApiKey;
   if (typeof body.apiKey === 'string' && (body.apiKey.includes('••') || body.apiKey.trim() === '')) delete body.apiKey;
   for (const k of Object.keys(body)) if (!(k in DEFAULT_SETTINGS)) delete body[k];
   Object.assign(db.settings, body);
+  if (body.apiKey && alignProviderWithKey(db.settings)) logActivity(null, 'settings', `AI provider set to ${db.settings.provider} (matched your API key)`);
   save();
   logActivity(null, 'settings', 'Agent settings updated');
   res.json({ ok: true });

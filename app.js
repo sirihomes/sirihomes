@@ -101,6 +101,9 @@ async function loadDashboard() {
   state.wa = s.wa; renderWa();
   $('#aiToggle').checked = s.aiEnabled;
   $('#brandName').textContent = s.businessName || 'Real Estate Agent';
+  document.title = (s.businessName ? s.businessName + ' – ' : '') + 'WhatsApp AI Agent';
+  $('#brandLogo').innerHTML = s.logoUrl ? `<img src="${esc(s.logoUrl)}" alt="">` : '🏠';
+  if (!s.setupDone && !setupSkipped && $('#setupModal').hidden) openSetup();
   $('#bannerKey').hidden = s.hasApiKey;
   const st = s.stats;
   const cards = [
@@ -126,6 +129,28 @@ function updateUnread() {
   const n = state.chats.reduce((s, c) => s + (c.unread || 0), 0);
   $('#unreadPill').hidden = !n; $('#unreadPill').textContent = n;
 }
+
+// ---------------- first-time setup ----------------
+let setupSkipped = false;
+async function openSetup() {
+  const cur = await api('/api/settings');
+  const f = $('#setupForm');
+  for (const el of f.elements) if (el.name && el.name !== 'apiKey' && cur[el.name] !== undefined && cur[el.name] !== '') el.value = cur[el.name];
+  $('#setupModal').hidden = false;
+}
+$('#setupLater').onclick = () => { setupSkipped = true; $('#setupModal').hidden = true; };
+$('#setupForm').onsubmit = guard(async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData($('#setupForm')).entries());
+  body.ownerPhone = String(body.ownerPhone || '').replace(/\D/g, '');
+  if (!body.agentName) delete body.agentName;
+  if (!body.officeHours) delete body.officeHours;
+  body.setupDone = true;
+  await api('/api/settings', { method: 'PUT', body });
+  $('#setupModal').hidden = true;
+  toast('Setup saved ✓ Now add your properties');
+  show('properties');
+});
 
 // ---------------- conversations ----------------
 async function loadChats() {
@@ -266,7 +291,7 @@ async function loadProperties() {
 const PROP_FORM = [
   ['title', 'Title *', 'text', 'span2'], ['type', 'Type', ['Apartment', 'Villa', 'Townhouse', 'Penthouse', 'Plot', 'Office', 'Shop', 'Warehouse', 'Full Building']],
   ['purpose', 'Purpose', ['Sale', 'Off-Plan', 'Rent', 'Lease']], ['location', 'Area / community'], ['bhk', 'Bedrooms (e.g. 2 or Studio)'], ['areaSqft', 'Area (sq.ft)'],
-  ['price', 'Price (e.g. AED 1,200,000)'], ['status', 'Status', ['Available', 'Booked', 'Sold']], ['amenities', 'Amenities', 'text', 'span2'],
+  ['price', 'Price (e.g. ₹48 Lakh / AED 1,200,000)'], ['status', 'Status', ['Available', 'Booked', 'Sold']], ['amenities', 'Amenities', 'text', 'span2'],
   ['description', 'Description', 'textarea', 'span2'], ['imageUrl', 'Image URL (public link to a photo, optional)', 'text', 'span2'],
 ];
 function openForm(title, fields, values, onSave) {
@@ -331,7 +356,7 @@ $('#btnAddVisit').onclick = () => openForm('Add site visit', [
 const PRESETS = {
   gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-3.5-flash'],
   openai: ['https://api.openai.com/v1', 'gpt-4o-mini'],
-  groq: ['https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile'],
+  groq: ['https://api.groq.com/openai/v1', 'openai/gpt-oss-120b'],
   openrouter: ['https://openrouter.ai/api/v1', 'openai/gpt-4o-mini'],
 };
 let faqs = [];
@@ -343,6 +368,10 @@ async function loadSettings() {
     if (!el.name || !(el.name in s)) continue;
     if (el.type === 'checkbox') el.checked = !!s[el.name]; else el.value = s[el.name] ?? '';
   }
+  // show the saved key only as a hint; typing a new key replaces it, leaving it empty keeps it
+  const keyEl = form.elements.apiKey;
+  keyEl.value = '';
+  keyEl.placeholder = s.hasApiKey ? `Saved ✓ ${s.apiKey}${s.keyProvider ? ' (' + s.keyProvider + ')' : ''} — paste a new key to change` : 'Paste your API key';
   faqs = await api('/api/faqs'); renderFaqs();
 }
 $('#providerSelect').onchange = e => {
@@ -366,7 +395,8 @@ $('#btnSaveSettings').onclick = guard(async () => {
   }
   await api('/api/settings', { method: 'PUT', body });
   await api('/api/faqs', { method: 'PUT', body: faqs });
-  toast('Settings saved ✓'); loadSettings();
+  const after = await api('/api/settings');
+  toast(`Settings saved ✓  AI: ${after.provider} · ${after.model}`); loadSettings();
 });
 $('#settingsForm').onsubmit = e => e.preventDefault();
 
