@@ -264,6 +264,13 @@ function toneRule(tone) {
   return 'Tone: warm, friendly and helpful — like a trusted local property advisor. Light emojis are okay (max 1–2).';
 }
 
+/** Agent mode: Render env AGENT_MODE (personal | real_estate) overrides the dashboard setting. */
+function agentMode() {
+  const env = String(process.env.AGENT_MODE || '').trim().toLowerCase();
+  if (env === 'personal' || env === 'real_estate') return env;
+  return db.settings.agentMode === 'personal' ? 'personal' : 'real_estate';
+}
+
 /** Prompt for "Personal assistant" mode: replies on the owner's own number and takes messages. */
 function buildPersonalPrompt(lead) {
   const s = db.settings;
@@ -324,7 +331,7 @@ Fill "lead" only with what the person actually said.`;
 }
 
 function buildSystemPrompt(lead) {
-  if (db.settings.agentMode === 'personal') return buildPersonalPrompt(lead);
+  if (agentMode() === 'personal') return buildPersonalPrompt(lead);
   const s = db.settings;
   const inventory = db.properties.filter(p => p.status !== 'Sold').map(p => ({
     id: p.id, title: p.title, type: p.type, purpose: p.purpose, location: p.location, bhk: p.bhk,
@@ -928,7 +935,7 @@ async function processChat(chatId) {
 
     if (r.reply) await sendText(chatId, r.reply, 'ai');
 
-    const personal = db.settings.agentMode === 'personal';
+    const personal = agentMode() === 'personal';
     const ids = personal ? [] : r.send_property_ids.slice(0, Number(db.settings.maxPropertiesPerReply) || 3);
     for (const id of ids) {
       const p = db.properties.find(x => x.id === id);
@@ -994,7 +1001,8 @@ app.use(express.json({ limit: '2mb' }));
 
 // health check for Render + cron-job.org (no password, keeps the free server awake)
 app.get('/health', (req, res) => res.json({
-  ok: true, whatsapp: wa.status, storage: kvCol ? 'mongodb' : 'local-file', version: '2026-12-02',
+  ok: true, whatsapp: wa.status, storage: kvCol ? 'mongodb' : 'local-file', version: '2026-12-02-personal', agentMode: agentMode(),
+  aiProvider: db.settings.provider, aiModel: db.settings.model,
   lastIncomingMessage: waStats.lastIncomingAt ? new Date(waStats.lastIncomingAt).toISOString() : null,
   lastWhatsAppEvent: waStats.lastEventAt ? new Date(waStats.lastEventAt).toISOString() : null,
   unreadableMessages: waStats.undecryptable, autoRestarts: waStats.restarts,

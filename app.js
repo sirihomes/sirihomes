@@ -419,7 +419,7 @@ $('#testForm').onsubmit = guard(async e => {
     $('#testInsight').innerHTML = `
       <div class="insight-block">⏱ Reply time: <b>${esc(r.secs)} s</b> <span class="muted small">(model: ${esc(r.model)})</span></div>
       <div class="insight-block"><b>Stage:</b> <span class="badge stage-b">${esc(stageName(r.stage))}</span> &nbsp; <b>Lead:</b> ${statusBadge(l.status)} <span class="muted small">score ${l.score || 0}</span></div>
-      <div class="insight-block"><b>Captured details</b><div class="kv" style="margin-top:6px">${['name', 'purpose', 'propertyType', 'location', 'budget', 'bhk', 'timeline'].map(k => `<span>${k}</span><span>${esc(l[k] || '—')}</span>`).join('')}</div></div>
+      <div class="insight-block"><b>Captured details</b><div class="kv" style="margin-top:6px">${['name', 'purpose', 'propertyType', 'location', 'budget', 'bhk', 'timeline'].filter(k => l[k] || ['name', 'purpose', 'timeline'].includes(k)).map(k => `<span>${k}</span><span>${esc(l[k] || '—')}</span>`).join('')}</div></div>
       ${r.events.length ? `<div class="insight-block"><b>Actions</b><ul>${r.events.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
       ${r.result.site_visit ? `<div class="insight-block">📅 <b>Site visit</b>: ${esc(r.result.site_visit.date)} ${esc(r.result.site_visit.time)}</div>` : ''}
       ${r.result.handover ? `<div class="insight-block">🙋 <b>Would hand over to you</b> (AI pauses in real chats)</div>` : ''}
