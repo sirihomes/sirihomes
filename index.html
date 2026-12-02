@@ -10,7 +10,7 @@
 <div class="app">
   <aside class="sidebar">
     <div class="brand">
-      <div class="logo">🏠</div>
+      <div class="logo" id="brandLogo">🏠</div>
       <div>
         <div class="brand-name" id="brandName">Real Estate Agent</div>
         <div class="brand-sub">WhatsApp AI Control Panel</div>
@@ -67,7 +67,7 @@
           <div id="qrBox" class="qr-box"><div class="spinner"></div><p>Starting WhatsApp…</p></div>
           <div class="pair" id="pairBox" hidden>
             <p class="small"><b>Dashboard isi phone par khula hai?</b> QR scan nahi ho payega — phone number se link karein:</p>
-            <div class="pair-row"><input id="pairPhone" placeholder="918708850295 (country code ke saath)" inputmode="numeric" /><button class="btn primary" id="btnPair">Get code</button></div>
+            <div class="pair-row"><input id="pairPhone" placeholder="919876543210 (country code ke saath)" inputmode="numeric" /><button class="btn primary" id="btnPair">Get code</button></div>
             <div id="pairCode" class="pair-code" hidden></div>
             <p class="muted small" id="pairHelp" hidden>WhatsApp → Linked devices → Link a device → <b>Link with phone number instead</b> → yeh code daalein.</p>
           </div>
@@ -153,11 +153,12 @@
           <h2>Business</h2>
           <div class="form-grid">
             <label>Business name<input name="businessName" /></label>
+            <label>Logo image URL (optional)<input name="logoUrl" placeholder="https://.../logo.png" /></label>
             <label>Agent name (what the bot calls itself)<input name="agentName" /></label>
             <label>Owner / your name<input name="ownerName" /></label>
-            <label>Your WhatsApp number for alerts<input name="ownerPhone" placeholder="918708850295 (with country code, no +)" /></label>
+            <label>Your WhatsApp number for alerts<input name="ownerPhone" placeholder="919876543210 (with country code, no +)" /></label>
             <label>City / country<input name="city" /></label>
-            <label>Currency<input name="currency" placeholder="AED" /></label>
+            <label>Currency<input name="currency" placeholder="INR / AED / USD" /></label>
             <label>Office hours<input name="officeHours" /></label>
             <label>Email<input name="email" /></label>
             <label>Website<input name="website" /></label>
@@ -180,6 +181,12 @@
                 <option value="hindi">Hindi (Devanagari)</option>
               </select>
             </label>
+            <label class="span2">Agent type
+              <select name="agentMode">
+                <option value="real_estate">Real estate sales agent (properties, site visits)</option>
+                <option value="personal">Personal assistant (replies on my number, takes messages for me)</option>
+              </select>
+            </label>
             <label>Tone
               <select name="tone">
                 <option value="friendly">Friendly</option>
@@ -189,7 +196,7 @@
             </label>
             <label>Wait before replying (seconds)<input type="number" min="0" max="60" name="replyDelaySec" /></label>
             <label>Max properties per reply<input type="number" min="1" max="10" name="maxPropertiesPerReply" /></label>
-            <label class="span2">Welcome message idea (optional)<input name="welcomeMessage" placeholder="e.g. Greetings from Siri Homes! How can we help you today?" /></label>
+            <label class="span2">Welcome message idea (optional)<input name="welcomeMessage" placeholder="e.g. Namaste! Welcome to ABC Realty. How can we help you today?" /></label>
             <label class="span2">Extra instructions for the agent<textarea name="extraInstructions" rows="4" placeholder="e.g. Always ask if the customer needs a mortgage. Mention our Golden Visa assistance to investors above AED 2M."></textarea></label>
           </div>
           <div class="checks">
@@ -234,7 +241,7 @@
         <div class="card phone">
           <div class="phone-head">🧪 Test customer</div>
           <div class="thread" id="testThread"></div>
-          <form class="composer" id="testForm"><input id="testInput" placeholder="e.g. Hi, I want a 2 bedroom apartment in Dubai Marina, budget 2 million" autocomplete="off" /><button class="btn primary">Send</button></form>
+          <form class="composer" id="testForm"><input id="testInput" placeholder="e.g. Hi, I want a 2 BHK flat, budget 50 lakh" autocomplete="off" /><button class="btn primary">Send</button></form>
         </div>
         <div class="card">
           <h2>What the agent understood</h2>
@@ -250,6 +257,41 @@
   <div class="modal-card">
     <div class="modal-head"><h2 id="modalTitle"></h2><button class="icon-btn" id="modalClose">✕</button></div>
     <form id="modalForm"></form>
+  </div>
+</div>
+<!-- First-time setup -->
+<div class="modal" id="setupModal" hidden>
+  <div class="modal-card setup-card">
+    <div class="modal-head"><h2>👋 Welcome! Set up your WhatsApp AI agent</h2></div>
+    <p class="muted">Fill your business details once. The AI agent uses them to talk to your customers. You can change everything later in <b>AI Agent Settings</b>.</p>
+    <form id="setupForm" class="setup-grid">
+      <label class="span2">Business name *<input name="businessName" required placeholder="ABC Realty" /></label>
+      <label>Owner / your name *<input name="ownerName" required placeholder="Rahul Sharma" /></label>
+      <label>Your WhatsApp number (alerts) *<input name="ownerPhone" required placeholder="919876543210" inputmode="numeric" /></label>
+      <label>City / area *<input name="city" required placeholder="Jaipur, Rajasthan" /></label>
+      <label>Currency<input name="currency" placeholder="INR" /></label>
+      <label>Agent name (bot calls itself)<input name="agentName" placeholder="Sara" /></label>
+      <label>Office hours<input name="officeHours" placeholder="Mon–Sat, 10 AM – 7 PM" /></label>
+      <label>Language
+        <select name="language">
+          <option value="auto">Auto – same as customer</option>
+          <option value="hinglish">Hinglish</option>
+          <option value="hindi">Hindi</option>
+          <option value="english">English</option>
+          <option value="arabic">Arabic</option>
+        </select>
+      </label>
+      <label>Tone
+        <select name="tone"><option value="friendly">Friendly</option><option value="professional">Professional</option><option value="luxury">Luxury</option></select>
+      </label>
+      <label>Email<input name="email" /></label>
+      <label>Website<input name="website" /></label>
+      <label class="span2">About the business<textarea name="aboutBusiness" rows="2" placeholder="We help families buy and rent homes in Jaipur since 2012."></textarea></label>
+      <label class="span2">Services (one per line)<textarea name="services" rows="3" placeholder="Flats & villas for sale&#10;Rental homes&#10;Plots&#10;Home loan help"></textarea></label>
+      <label class="span2">Welcome message idea<input name="welcomeMessage" placeholder="Namaste! ABC Realty mein aapka swagat hai. Buy, rent ya invest?" /></label>
+      <label class="span2">Gemini API key (free from aistudio.google.com)<input name="apiKey" type="password" autocomplete="off" placeholder="Paste API key (can add later)" /></label>
+      <div class="actions span2"><button type="button" class="btn" id="setupLater">Later</button><button class="btn primary">Save & start →</button></div>
+    </form>
   </div>
 </div>
 <div class="toast" id="toast" hidden></div>
