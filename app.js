@@ -101,9 +101,6 @@ async function loadDashboard() {
   state.wa = s.wa; renderWa();
   $('#aiToggle').checked = s.aiEnabled;
   $('#brandName').textContent = s.businessName || 'Real Estate Agent';
-  document.title = (s.businessName ? s.businessName + ' – ' : '') + 'WhatsApp AI Agent';
-  $('#brandLogo').innerHTML = s.logoUrl ? `<img src="${esc(s.logoUrl)}" alt="">` : '🏠';
-  if (!s.setupDone && !setupSkipped && $('#setupModal').hidden) openSetup();
   $('#bannerKey').hidden = s.hasApiKey;
   const st = s.stats;
   const cards = [
@@ -129,28 +126,6 @@ function updateUnread() {
   const n = state.chats.reduce((s, c) => s + (c.unread || 0), 0);
   $('#unreadPill').hidden = !n; $('#unreadPill').textContent = n;
 }
-
-// ---------------- first-time setup ----------------
-let setupSkipped = false;
-async function openSetup() {
-  const cur = await api('/api/settings');
-  const f = $('#setupForm');
-  for (const el of f.elements) if (el.name && el.name !== 'apiKey' && cur[el.name] !== undefined && cur[el.name] !== '') el.value = cur[el.name];
-  $('#setupModal').hidden = false;
-}
-$('#setupLater').onclick = () => { setupSkipped = true; $('#setupModal').hidden = true; };
-$('#setupForm').onsubmit = guard(async e => {
-  e.preventDefault();
-  const body = Object.fromEntries(new FormData($('#setupForm')).entries());
-  body.ownerPhone = String(body.ownerPhone || '').replace(/\D/g, '');
-  if (!body.agentName) delete body.agentName;
-  if (!body.officeHours) delete body.officeHours;
-  body.setupDone = true;
-  await api('/api/settings', { method: 'PUT', body });
-  $('#setupModal').hidden = true;
-  toast('Setup saved ✓ Now add your properties');
-  show('properties');
-});
 
 // ---------------- conversations ----------------
 async function loadChats() {
@@ -291,7 +266,7 @@ async function loadProperties() {
 const PROP_FORM = [
   ['title', 'Title *', 'text', 'span2'], ['type', 'Type', ['Apartment', 'Villa', 'Townhouse', 'Penthouse', 'Plot', 'Office', 'Shop', 'Warehouse', 'Full Building']],
   ['purpose', 'Purpose', ['Sale', 'Off-Plan', 'Rent', 'Lease']], ['location', 'Area / community'], ['bhk', 'Bedrooms (e.g. 2 or Studio)'], ['areaSqft', 'Area (sq.ft)'],
-  ['price', 'Price (e.g. ₹48 Lakh / AED 1,200,000)'], ['status', 'Status', ['Available', 'Booked', 'Sold']], ['amenities', 'Amenities', 'text', 'span2'],
+  ['price', 'Price (e.g. AED 1,200,000)'], ['status', 'Status', ['Available', 'Booked', 'Sold']], ['amenities', 'Amenities', 'text', 'span2'],
   ['description', 'Description', 'textarea', 'span2'], ['imageUrl', 'Image URL (public link to a photo, optional)', 'text', 'span2'],
 ];
 function openForm(title, fields, values, onSave) {
