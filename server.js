@@ -1,5 +1,5 @@
 /**
- * Siri Homes – WhatsApp AI Agent (CLOUD VERSION)
+ * WhatsApp AI Agent for Real Estate – white-label template (CLOUD VERSION)
  * ----------------------------------------------
  * Runs 24x7 on a free cloud server (Render) — your laptop and phone can be off.
  * - WhatsApp connection without Chrome (Baileys), linked by QR or phone-number code
@@ -23,9 +23,13 @@ const IS_CLOUD = !!(process.env.RENDER || process.env.RENDER_EXTERNAL_URL);
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || (IS_CLOUD ? '0.0.0.0' : '127.0.0.1');
 const DASHBOARD_PASSWORD = process.env.DASHBOARD_PASSWORD || '';
-const MONGODB_URI = process.env.MONGODB_URI || '';
+// accept common misspellings of the variable name too
+const MONGODB_URI = (process.env.MONGODB_URI || process.env.MONGODB_URL || process.env.MONGO_URI || process.env.MONGO_URL ||
+  process.env.mongodb_uri || process.env.mongodb_url || process.env.DATABASE_URL || '').trim();
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
+// Optional: pre-fill the business name for a new client (they can change it in the setup form)
+const CLIENT_NAME = process.env.CLIENT_NAME || '';
 
 // ---------------------------------------------------------------------------
 // Defaults
@@ -34,67 +38,42 @@ const DB_FILE = path.join(DATA_DIR, 'db.json');
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 const DEFAULT_SETTINGS = {
-  businessName: 'Siri Homes Real Estate LLC',
+  setupDone: false,
+  businessName: CLIENT_NAME,
+  logoUrl: '',
   agentName: 'Sara',
-  ownerName: 'Mubarak Ali (CEO)',
-  ownerPhone: '918708850295', // gets WhatsApp alerts for hot leads / visits / handover
-  city: 'Dubai, UAE',
+  ownerName: '',
+  ownerPhone: '', // owner's WhatsApp number (country code, no +) – gets alerts for hot leads / visits / handover
+  city: '',
   officeAddress: '',
-  officeHours: 'Mon–Sat, 9:00 AM – 7:00 PM (Dubai time)',
-  email: 'mubarak.ali@sirihomes.ae',
-  website: 'https://sirihomes.ae/',
-  tagline: 'Real Estate • Real Value • Real Home.',
-  aboutBusiness: 'We help clients find the best investment opportunities and dream homes across Dubai — buy, sell, invest or lease — with personalized guidance so they can decide with confidence.',
-  services: 'Off-Plan & Ready Properties\nResidential & Commercial Sales\nProperty Investment & High ROI Opportunities\nLuxury Villas & Apartments\nRental & Leasing Services\nProperty Management\nGolden Visa Investment Assistance',
-  whyUs: 'Trusted Dubai real estate experts\nAccess to top UAE developers\nTransparent & professional service\nTailored investment solutions\nEnd-to-end support from selection to handover',
-  currency: 'AED',
+  officeHours: 'Mon–Sat, 10:00 AM – 7:00 PM',
+  email: '',
+  website: '',
+  tagline: '',
+  aboutBusiness: '',
+  services: '',
+  whyUs: '',
+  currency: '',
   language: 'auto',     // auto | english | hinglish | hindi | arabic
-  tone: 'professional', // friendly | professional | luxury
+  tone: 'friendly',     // friendly | professional | luxury
   aiEnabled: true,
   replyDelaySec: 4,
   pauseOnOwnerReply: true,
   notifyOwner: true,
   sendPropertyImages: true,
   maxPropertiesPerReply: 3,
-  welcomeMessage: 'Greetings from Siri Homes Real Estate LLC! We help clients find the best investment opportunities and dream homes across Dubai. To recommend the right options, may I know: 1) Are you looking to Buy, Invest, Sell or Rent? 2) Your preferred budget? 3) Which area in Dubai interests you?',
-  extraInstructions: 'If the customer wants to SELL or LIST their property, collect property type, area/community, size, expected price and ownership status, then hand over to Mubarak Ali.\nQuote all prices in AED.',
+  welcomeMessage: '',
+  extraInstructions: '',
   provider: 'gemini',
   baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-  model: 'gemini-3.5-flash',
+  model: 'gemini-3.5-flash-lite',
   apiKey: '',
   temperature: 0.5,
 };
 
-// Sample listings only — replace with your real inventory from the dashboard.
-const SAMPLE_PROPERTIES = [
-  {
-    id: uid(), title: 'SAMPLE – 1 BR Apartment, Jumeirah Village Circle', type: 'Apartment', purpose: 'Sale',
-    location: 'JVC, Dubai', bhk: '1', areaSqft: '750', price: 'AED 950,000', status: 'Available',
-    amenities: 'Pool, gym, covered parking', description: 'Ready to move. Sample listing – edit or delete in Properties.', imageUrl: '',
-  },
-  {
-    id: uid(), title: 'SAMPLE – 2 BR Off-Plan, Dubai Creek Harbour', type: 'Apartment', purpose: 'Off-Plan',
-    location: 'Dubai Creek Harbour', bhk: '2', areaSqft: '1150', price: 'From AED 2,100,000', status: 'Available',
-    amenities: 'Creek view, payment plan available', description: 'Off-plan with developer payment plan. Sample listing – edit or delete.', imageUrl: '',
-  },
-  {
-    id: uid(), title: 'SAMPLE – 4 BR Luxury Villa, Dubai Hills Estate', type: 'Villa', purpose: 'Sale',
-    location: 'Dubai Hills Estate', bhk: '4', areaSqft: '4200', price: 'AED 7,800,000', status: 'Available',
-    amenities: 'Private garden, maid room, park view', description: 'Ready villa. Sample listing – edit or delete.', imageUrl: '',
-  },
-  {
-    id: uid(), title: 'SAMPLE – Studio for Rent, Business Bay', type: 'Apartment', purpose: 'Rent',
-    location: 'Business Bay', bhk: 'Studio', areaSqft: '480', price: 'AED 65,000 / year', status: 'Available',
-    amenities: 'Furnished, near metro', description: 'Sample listing – edit or delete.', imageUrl: '',
-  },
-];
-
-const SAMPLE_FAQS = [
-  { q: 'Can I get a Golden Visa by buying property?', a: 'Yes, property investment can qualify you for the UAE Golden Visa (generally a property value of AED 2 million or more). Our team assists with the full process and will confirm the latest eligibility rules for your case.' },
-  { q: 'Do you have off-plan projects with payment plans?', a: 'Yes, we work with top UAE developers and can share off-plan projects with developer payment plans that fit your budget.' },
-  { q: 'Can foreigners buy property in Dubai?', a: 'Yes, foreigners can buy freehold property in designated freehold areas of Dubai. We will guide you through every step.' },
-];
-
+// New clients start empty – they add their own listings and FAQs from the dashboard.
+const SAMPLE_PROPERTIES = [];
+const SAMPLE_FAQS = [];
 
 // ---------------------------------------------------------------------------
 // Storage: MongoDB Atlas (cloud) or local file (laptop)
@@ -121,6 +100,10 @@ function applyLoaded(d) {
 }
 
 async function loadDb() {
+  if (IS_CLOUD && !MONGODB_URI) {
+    throw new Error('MONGODB_URI is not set on Render. Without it the WhatsApp login and all data are lost every time the free server sleeps.' +
+      '\n  → Render → your service → Environment → add key MONGODB_URI (exact spelling) with your MongoDB Atlas connection line.');
+  }
   if (MONGODB_URI) {
     const { MongoClient } = require('mongodb');
     mongo = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 20000 });
@@ -128,7 +111,7 @@ async function loadDb() {
       throw new Error('Could not connect to MongoDB: ' + e.message +
         '\n  → Check MONGODB_URI (username/password) and in Atlas → Network Access allow 0.0.0.0/0');
     }
-    const mdb = mongo.db(process.env.MONGODB_DB || 'siri_homes_agent');
+    const mdb = mongo.db(process.env.MONGODB_DB || 'whatsapp_agent');
     kvCol = mdb.collection('kv');
     chatsCol = mdb.collection('chats');
     authCol = mdb.collection('wa_auth');
@@ -290,17 +273,14 @@ function buildSystemPrompt(lead) {
   for (const f of LEAD_FIELDS) if (lead && lead[f]) knownLead[f] = lead[f];
   const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
-  return `You are ${s.agentName}, the WhatsApp property consultant of "${s.businessName}", a real estate business in ${s.city}.
-You chat with customers on WhatsApp on behalf of ${s.ownerName}. Today is ${today}.
-Office hours: ${s.officeHours}.${s.officeAddress ? ` Office address: ${s.officeAddress}.` : ''}
-Contact: WhatsApp/Call +${String(s.ownerPhone || '').replace(/\D/g, '')}${s.email ? ` | Email: ${s.email}` : ''}${s.website ? ` | Website: ${s.website}` : ''}
-${s.tagline ? `Tagline: ${s.tagline}\n` : ''}All prices are in ${s.currency || 'local currency'}.
-
-ABOUT THE BUSINESS: ${s.aboutBusiness || ''}
-SERVICES:
-${s.services || ''}
-WHY CHOOSE US:
-${s.whyUs || ''}
+  const biz = s.businessName || 'our real estate business';
+  const phone = String(s.ownerPhone || '').replace(/\D/g, '');
+  const contact = [phone && `WhatsApp/Call +${phone}`, s.email && `Email: ${s.email}`, s.website && `Website: ${s.website}`].filter(Boolean).join(' | ');
+  return `You are ${s.agentName || 'the assistant'}, the WhatsApp property consultant of "${biz}", a real estate business${s.city ? ' in ' + s.city : ''}.
+You chat with customers on WhatsApp on behalf of ${s.ownerName || 'the owner'}. Today is ${today}.
+Office hours: ${s.officeHours || 'not specified'}.${s.officeAddress ? ` Office address: ${s.officeAddress}.` : ''}
+${contact ? `Contact: ${contact}\n` : ''}${s.tagline ? `Tagline: ${s.tagline}\n` : ''}${s.currency ? `All prices are in ${s.currency}.` : 'Quote prices exactly as written in the inventory.'}
+${s.aboutBusiness ? `\nABOUT THE BUSINESS: ${s.aboutBusiness}` : ''}${s.services ? `\nSERVICES:\n${s.services}` : ''}${s.whyUs ? `\nWHY CHOOSE US:\n${s.whyUs}` : ''}
 
 LANGUAGE: ${languageRule(s.language)}
 ${toneRule(s.tone)}
@@ -310,7 +290,7 @@ YOUR WORKFLOW (move through these stages naturally):
 2. qualifying – learn: buy / invest / sell / rent, ready or off-plan, property type (apartment, villa, townhouse, plot, office, shop), preferred area/community, budget, bedrooms/size, timeline, and the customer's name. Ask only 1–2 questions per message, never a long form.
 3. recommending – suggest up to ${s.maxPropertiesPerReply} matching properties ONLY from the INVENTORY below. Mention title, location, size and price. Put their ids in "send_property_ids".
 4. visit_booking – invite them for a site visit; confirm a specific date and time within office hours. When date AND time are confirmed, fill "site_visit".
-5. negotiation – for price/discount questions give the listed price and say the final negotiation happens with ${s.ownerName} at the visit/meeting.
+5. negotiation – for price/discount questions give the listed price and say the final negotiation happens with ${s.ownerName || 'the owner'} at the visit/meeting.
 6. handover – set "handover": true if the customer asks for a human/call, is angry, asks complex legal/loan/document questions you cannot answer from the FAQs, or wants to pay a token/booking amount.
 7. closed – the customer is not interested or the deal is done.
 
@@ -413,7 +393,7 @@ function parseAgentOutput(raw) {
 async function runAgent(messages, lead) {
   const history = messages.slice(-24).map(m => ({
     role: m.from === 'customer' ? 'user' : 'assistant',
-    content: m.from === 'owner' ? `[${db.settings.ownerName} (human) wrote]: ${m.text}` : m.text,
+    content: m.from === 'owner' ? `[${db.settings.ownerName || 'Owner'} (human) wrote]: ${m.text}` : m.text,
   }));
   // merge consecutive roles (some APIs require alternation)
   const merged = [];
@@ -540,6 +520,7 @@ let authHandle = null;
 let reconnectTimer = null;
 let restarting = false;
 let failCount = 0;
+const waStats = { lastIncomingAt: null, lastEventAt: null, undecryptable: 0, lastUndecryptableAt: null, restarts: 0 };
 const pendingSends = new Set(); // "chatId|text" of messages this app is sending
 const sentIds = new Set();
 const timers = new Map();
@@ -627,6 +608,26 @@ async function startWhatsApp() {
   }
 }
 
+// Watchdog: every 2 minutes make sure the WhatsApp socket is really alive
+setInterval(() => {
+  try {
+    if (!sock || restarting) return;
+    const ws = sock.ws;
+    const closed = ws && ((typeof ws.isClosed === 'boolean' && ws.isClosed) || (typeof ws.isOpen === 'boolean' && !ws.isOpen && !ws.isConnecting));
+    if (wa.isReady && closed) {
+      console.log('Watchdog: socket closed while status was ready — restarting');
+      waStats.restarts++;
+      restartWhatsApp();
+    }
+  } catch (e) { console.error('watchdog', e.message); }
+}, 2 * 60 * 1000);
+
+// Daily fresh reconnect at 22:00 UTC (3:30 AM India, 2 AM Dubai) keeps long-running free servers healthy
+setInterval(() => {
+  const d = new Date();
+  if (d.getUTCHours() === 22 && d.getUTCMinutes() < 5 && wa.isReady) { waStats.restarts++; restartWhatsApp(); }
+}, 5 * 60 * 1000);
+
 async function restartWhatsApp() {
   if (restarting) return;
   restarting = true;
@@ -685,7 +686,20 @@ function jidPhone(j) { return String(j || '').split('@')[0].split(':')[0]; }
 async function handleUpsert(m, type) {
   const key = m && m.key;
   const jid = key && key.remoteJid;
-  if (!jid || isIgnoredJid(jid) || !m.message) return;
+  waStats.lastEventAt = Date.now();
+  if (!jid || isIgnoredJid(jid)) return;
+  if (!m.message) {
+    // message arrived but could not be decrypted (broken WhatsApp session keys)
+    if (!key.fromMe && m.messageStubType === 2) {
+      waStats.undecryptable++; waStats.lastUndecryptableAt = Date.now();
+      if (waStats.undecryptable === 3 || waStats.undecryptable % 20 === 0) {
+        logActivity(null, 'error', 'Some WhatsApp messages could not be read (encryption error). Reconnecting… If it continues: Connect WhatsApp → Logout → link again.');
+        restartWhatsApp();
+      }
+    }
+    return;
+  }
+  if (!key.fromMe) waStats.lastIncomingAt = Date.now();
   const parsed = parseMessage(m.message);
   if (!parsed) return;
 
@@ -877,7 +891,13 @@ const app = express();
 app.use(express.json({ limit: '2mb' }));
 
 // health check for Render + cron-job.org (no password, keeps the free server awake)
-app.get('/health', (req, res) => res.json({ ok: true, whatsapp: wa.status, time: new Date().toISOString() }));
+app.get('/health', (req, res) => res.json({
+  ok: true, whatsapp: wa.status, storage: kvCol ? 'mongodb' : 'local-file', version: '2026-12-02',
+  lastIncomingMessage: waStats.lastIncomingAt ? new Date(waStats.lastIncomingAt).toISOString() : null,
+  lastWhatsAppEvent: waStats.lastEventAt ? new Date(waStats.lastEventAt).toISOString() : null,
+  unreadableMessages: waStats.undecryptable, autoRestarts: waStats.restarts,
+  aiEnabled: db.settings.aiEnabled, hasApiKey: !!db.settings.apiKey, time: new Date().toISOString(),
+}));
 
 if (IS_CLOUD && !DASHBOARD_PASSWORD) {
   app.use((req, res) => res.status(503).send('Set DASHBOARD_PASSWORD in Render → your service → Environment, then redeploy.'));
@@ -931,6 +951,8 @@ app.get('/api/state', (req, res) => {
     aiEnabled: db.settings.aiEnabled,
     hasApiKey: !!db.settings.apiKey,
     businessName: db.settings.businessName,
+    logoUrl: db.settings.logoUrl,
+    setupDone: !!db.settings.setupDone,
     stats: {
       chats: chats.length,
       newChatsToday: chats.filter(c => c.createdAt >= t0).length,
@@ -962,7 +984,7 @@ app.post('/api/whatsapp/logout', wrap(async (req, res) => {
 }));
 app.post('/api/whatsapp/pair', wrap(async (req, res) => {
   const phone = String(req.body.phone || '').replace(/\D/g, '');
-  if (phone.length < 8) throw new Error('Enter your WhatsApp number with country code, e.g. 918708850295');
+  if (phone.length < 8) throw new Error('Enter your WhatsApp number with country code, e.g. 919876543210');
   if (!sock || wa.status !== 'qr') throw new Error('Wait until the QR code is showing, then try again');
   if (authHandle && authHandle.state.creds.registered) throw new Error('Already linked');
   const code = await sock.requestPairingCode(phone);
@@ -1123,7 +1145,7 @@ app.post('/api/test', wrap(async (req, res) => {
   await flush();
   app.listen(PORT, HOST, () => {
     console.log('\n==============================================');
-    console.log('  Siri Homes WhatsApp AI Agent (cloud) is running');
+    console.log(`  WhatsApp AI Agent${db.settings.businessName ? ' – ' + db.settings.businessName : ''} is running`);
     console.log(IS_CLOUD ? `  Dashboard: ${process.env.RENDER_EXTERNAL_URL || '(your Render URL)'}` : `  Dashboard: http://localhost:${PORT}`);
     console.log('==============================================\n');
     startWhatsApp();
